@@ -1,5 +1,7 @@
 export type UserRole = 'admin' | 'manager';
 
+export type AccountType = 'admin' | 'manager' | 'hr';
+
 export type RequirementStatus = 'Open' | 'Partially Fulfilled' | 'Fulfilled';
 
 export type OfferStatus = 'Pending' | 'Accepted' | 'Rejected';
@@ -9,6 +11,7 @@ export interface Profile {
   email: string;
   fullName: string;
   role: UserRole;
+  accountType?: AccountType;
   companyId: string | null;
 }
 
@@ -99,6 +102,8 @@ export interface CrewConnectState {
   activities: ActivityItem[];
 }
 
-export type CompanyTab = 'dashboard' | 'requirements' | 'availability' | 'offers' | 'history';
+export type CompanyTab = 'dashboard' | 'availability' | 'offers' | 'history';
+
+export type HRTab = 'hiring' | 'history';
 
 export type AdminTab = 'overview' | 'companies' | 'designations' | 'requirements' | 'activity';

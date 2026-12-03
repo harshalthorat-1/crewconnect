@@ -44,6 +44,7 @@ interface CrewConnectContextValue {
   currentProfile: Profile | null;
   currentCompany: Company | null;
   isAdmin: boolean;
+  isHR: boolean;
   toasts: ToastMessage[];
   dismissToast: (id: string) => void;
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
@@ -84,6 +85,13 @@ interface CrewConnectContextValue {
   toggleCompanyActive: (companyId: string) => Promise<void>;
   addDesignation: (name: string) => Promise<ActionResult>;
   removeDesignation: (id: string) => Promise<ActionResult>;
+  // HR Close Hiring Action
+  hrClosePosition: (input: {
+    companyId: string;
+    designationName: string;
+    closeQty: number;
+    note?: string;
+  }) => Promise<ActionResult>;
   // Notifications
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
@@ -195,11 +203,20 @@ export function CrewConnectProvider({ children }: { children: React.ReactNode })
     ]);
 
     if (profRes.data) {
+      const metaType = String(user.user_metadata?.account_type ?? '').toLowerCase();
+      const emailLower = String(profRes.data.email ?? '').toLowerCase();
+      const accountType: Profile['accountType'] =
+        metaType === 'hr' || emailLower === 'hr.cc@gmail.com'
+          ? 'hr'
+          : profRes.data.role === 'admin'
+            ? 'admin'
+            : 'manager';
       setCurrentProfile({
         id: profRes.data.id,
         email: profRes.data.email,
         fullName: profRes.data.full_name,
         role: profRes.data.role,
+        accountType,
         companyId: profRes.data.company_id,
       });
     } else {
@@ -337,7 +354,8 @@ export function CrewConnectProvider({ children }: { children: React.ReactNode })
     };
   }, [isConfigured, refreshData]);
 
-  const isAdmin = currentProfile?.role === 'admin';
+  const isHR = currentProfile?.accountType === 'hr';
+  const isAdmin = currentProfile?.role === 'admin' && !isHR;
 
   const currentCompany = useMemo(() => {
     if (!currentProfile?.companyId) return null;
@@ -709,6 +727,41 @@ export function CrewConnectProvider({ children }: { children: React.ReactNode })
     [refreshData, pushToast]
   );
 
+  const hrClosePosition = useCallback(
+    async (input: {
+      companyId: string;
+      designationName: string;
+      closeQty: number;
+      note?: string;
+    }): Promise<ActionResult> => {
+      try {
+        const res = await fetch('/api/hr/close-position', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const data = (await res.json()) as { ok?: boolean; error?: string; closedQty?: number };
+        if (!res.ok || !data.ok) {
+          const msg = data.error ?? 'Could not close position.';
+          pushToast({ type: 'error', title: 'HR Close Failed', description: msg });
+          return { ok: false, message: msg };
+        }
+        await refreshData();
+        pushToast({
+          type: 'success',
+          title: 'Position Closed',
+          description: `Recorded ${input.closeQty} hire(s) for ${input.designationName}.`,
+        });
+        return { ok: true, message: 'Position closed.' };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Request failed.';
+        pushToast({ type: 'error', title: 'HR Close Failed', description: msg });
+        return { ok: false, message: msg };
+      }
+    },
+    [refreshData, pushToast]
+  );
+
   const markNotificationRead = useCallback(
     async (id: string) => {
       const supabase = createSupabaseBrowserClient();
@@ -738,6 +791,7 @@ export function CrewConnectProvider({ children }: { children: React.ReactNode })
     currentProfile,
     currentCompany,
     isAdmin,
+    isHR,
     toasts,
     dismissToast,
     pushToast,
@@ -758,6 +812,7 @@ export function CrewConnectProvider({ children }: { children: React.ReactNode })
     toggleCompanyActive,
     addDesignation,
     removeDesignation,
+    hrClosePosition,
     markNotificationRead,
     markAllNotificationsRead,
   };

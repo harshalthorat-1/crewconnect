@@ -8,7 +8,7 @@ import { NotificationPanel } from '@/components/ui/NotificationPanel';
 import { Modal } from '@/components/ui/Modal';
 
 export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
-  const { currentProfile, currentCompany, isAdmin, signOut, pushToast } = useCrewConnectStore();
+  const { currentProfile, currentCompany, isAdmin, isHR, signOut, pushToast } = useCrewConnectStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -25,9 +25,11 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
 
   const initials = isAdmin
     ? 'AD'
-    : currentCompany?.name.replace('Company ', '').slice(0, 2).toUpperCase() ??
-      currentProfile?.fullName.slice(0, 2).toUpperCase() ??
-      'M';
+    : isHR
+      ? 'HR'
+      : currentCompany?.name.replace('Company ', '').slice(0, 2).toUpperCase() ??
+        currentProfile?.fullName.slice(0, 2).toUpperCase() ??
+        'M';
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();

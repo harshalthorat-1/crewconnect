@@ -5,11 +5,12 @@ import { Users } from 'lucide-react';
 import { useCrewConnectStore } from '@/hooks/useCrewConnectStore';
 import { AuthScreen } from '@/components/auth/AuthScreen';
 import { CompanyManagerDashboard } from '@/dashboards/CompanyManagerDashboard';
+import { HRDashboard } from '@/dashboards/HRDashboard';
 import { SuperAdminDashboard } from '@/dashboards/SuperAdminDashboard';
 import { ToastContainer } from '@/components/ui/ToastContainer';
 
 export default function HomePage() {
-  const { loading, currentProfile, currentCompany, isAdmin } = useCrewConnectStore();
+  const { loading, currentProfile, currentCompany, isAdmin, isHR } = useCrewConnectStore();
 
   if (loading) {
     return (
@@ -28,6 +29,8 @@ export default function HomePage() {
         <AuthScreen />
       ) : isAdmin ? (
         <SuperAdminDashboard />
+      ) : isHR ? (
+        <HRDashboard key={currentProfile.id} />
       ) : currentCompany ? (
         <CompanyManagerDashboard key={currentProfile.id} />
       ) : (

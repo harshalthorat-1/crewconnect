@@ -1,6 +1,7 @@
 export interface SeededAccountCredential {
   label: string;
   role: 'admin' | 'manager';
+  accountType?: 'admin' | 'manager' | 'hr';
   email: string;
   legacyEmail: string;
   password: string;
@@ -13,11 +14,22 @@ export const SEEDED_ACCOUNTS: SeededAccountCredential[] = [
   {
     label: 'Admin',
     role: 'admin',
+    accountType: 'admin',
     email: 'admin.cc@gmail.com',
     legacyEmail: 'admin@crewconnect.app',
     password: 'Admin@1234',
     fullName: 'Platform Admin',
     subtitle: 'Full platform governance, companies & designations',
+  },
+  {
+    label: 'Corporate HR',
+    role: 'manager',
+    accountType: 'hr',
+    email: 'hr.cc@gmail.com',
+    legacyEmail: 'hr@crewconnect.app',
+    password: 'Hr@1234',
+    fullName: 'Corporate HR',
+    subtitle: 'Read-only across all units · Fills Close on open requirements',
   },
   {
     label: 'Company A Manager',

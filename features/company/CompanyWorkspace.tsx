@@ -1,18 +1,12 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeftRight,
-  ArrowRight,
-  Calendar,
   Check,
-  ClipboardList,
   Edit2,
-  Eye,
   History,
   Inbox,
   MapPin,
-  MoreVertical,
   Plus,
   Trash2,
   Users,
@@ -22,32 +16,27 @@ import { useCrewConnectStore } from '@/hooks/useCrewConnectStore';
 import { DesignationCombobox } from '@/components/ui/DesignationCombobox';
 import { DesignationIcon } from '@/components/ui/DesignationIcon';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { ProgressBar } from '@/components/ui/ProgressBar';
 import { StatCard } from '@/components/ui/StatCard';
-import { RequirementForm } from '@/components/ui/RequirementForm';
-import { RequirementCard } from '@/components/ui/RequirementCard';
 import { DataTable } from '@/components/ui/DataTable';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ConfirmationDialog, Modal } from '@/components/ui/Modal';
-import { RequirementDetailsModal, ShareWorkersModal } from '@/features/company/ShareWorkersModal';
-import type { AvailabilityEntry, CompanyTab, Requirement } from '@/types/crewconnect';
+import { Modal } from '@/components/ui/Modal';
+import { WorkforceMatrixDashboard } from '@/components/dashboard/WorkforceMatrixDashboard';
+import type { AvailabilityEntry, CompanyTab } from '@/types/crewconnect';
 import {
   cn,
-  formatCompactDate,
   formatHistoryStatement,
   formatShortDate,
 } from '@/utils/format';
 
 export function CompanyWorkspace({
   activeTab,
-  onSelectTab,
 }: {
   activeTab: CompanyTab;
-  onSelectTab: (tab: CompanyTab) => void;
 }) {
   const {
     state,
     currentCompany,
+    createRequirement,
     removeRequirement,
     acceptOffer,
     rejectOffer,
@@ -56,15 +45,9 @@ export function CompanyWorkspace({
     removeAvailability,
   } = useCrewConnectStore();
 
-  const [shareTarget, setShareTarget] = useState<Requirement | null>(null);
-  const [detailTarget, setDetailTarget] = useState<Requirement | null>(null);
   const [addAvailOpen, setAddAvailOpen] = useState(false);
   const [editAvailTarget, setEditAvailTarget] = useState<AvailabilityEntry | null>(null);
   const [editQty, setEditQty] = useState(0);
-  const [reqSubTab, setReqSubTab] = useState<'my' | 'shared'>('my');
-  const [showAllOtherReqs, setShowAllOtherReqs] = useState(false);
-  const [openMenuReqId, setOpenMenuReqId] = useState<string | null>(null);
-  const [deleteReqTarget, setDeleteReqTarget] = useState<Requirement | null>(null);
   const [offersTab, setOffersTab] = useState<'received' | 'sent'>('received');
 
   const [availForm, setAvailForm] = useState({
@@ -75,34 +58,12 @@ export function CompanyWorkspace({
 
   const selectedAvailDesId = availForm.designationId || state.designations[0]?.id || '';
 
-  const otherReqsRef = useRef<HTMLDivElement>(null);
-
   const cid = currentCompany?.id ?? '';
-
-  const otherRequirements = useMemo(() => {
-    const activeIds = new Set(state.companies.filter((c) => c.isActive).map((c) => c.id));
-    return state.requirements.filter(
-      (r) =>
-        r.requesterCompanyId !== cid &&
-        activeIds.has(r.requesterCompanyId) &&
-        r.status !== 'Fulfilled'
-    );
-  }, [state.requirements, state.companies, cid]);
 
   const myRequirements = useMemo(
     () => state.requirements.filter((r) => r.requesterCompanyId === cid),
     [state.requirements, cid]
   );
-
-  // Requirements from other companies that this company has sent an offer on
-  const sharedRequirements = useMemo(() => {
-    const offeredReqIds = new Set(
-      state.offers.filter((o) => o.supplierCompanyId === cid).map((o) => o.requirementId)
-    );
-    return state.requirements.filter(
-      (r) => r.requesterCompanyId !== cid && offeredReqIds.has(r.id)
-    );
-  }, [state.requirements, state.offers, cid]);
 
   const myAvailability = useMemo(
     () => state.availability.filter((a) => a.companyId === cid),
@@ -124,13 +85,6 @@ export function CompanyWorkspace({
   const offersSent = useMemo(
     () => state.offers.filter((o) => o.supplierCompanyId === cid),
     [state.offers, cid]
-  );
-
-  const pendingOffersCount = useMemo(
-    () =>
-      offersReceived.filter((o) => o.status === 'Pending').length +
-      offersSent.filter((o) => o.status === 'Pending').length,
-    [offersReceived, offersSent]
   );
 
   const myHistory = useMemo(
@@ -172,10 +126,6 @@ export function CompanyWorkspace({
     const res = await updateAvailabilityQty(editAvailTarget.id, editQty);
     if (res.ok) setEditAvailTarget(null);
   };
-
-  const visibleOtherReqs = showAllOtherReqs
-    ? otherRequirements
-    : otherRequirements.slice(0, 4);
 
   const renderAvailabilityTable = () => (
     <div className="space-y-3">
@@ -274,419 +224,36 @@ export function CompanyWorkspace({
     <>
       {/* 1. DASHBOARD */}
       {activeTab === 'dashboard' && (
-        <div className="space-y-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="space-y-6">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-[#101828]">
-                Welcome, {currentCompany?.name}
+                {currentCompany?.name} Workforce Sheet
               </h1>
               <p className="mt-1 text-sm text-[#667085]">
-                Need workers or ready to share? Manage your workforce exchange in one place.
+                Post open positions (+ Req) and manage your unit headcount. Partner units and HR see updates live.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => onSelectTab('availability')}
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#DCE3E8] bg-white px-4 text-xs font-semibold text-[#344054] hover:bg-[#F7F9F8]"
-              >
-                <Users className="h-4 w-4 text-[#087A4B]" />
-                Manage Availability
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectTab('requirements')}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#087A4B] px-4 text-xs font-semibold text-white hover:bg-[#075C3C]"
-              >
-                <Plus className="h-4 w-4" />
-                Create Requirement
-              </button>
-            </div>
+            <span className="inline-flex h-8 items-center rounded-lg border border-[#DCE3E8] bg-[#F7F9F8] px-3 text-xs font-semibold text-[#344054]">
+              <MapPin className="mr-1.5 h-3.5 w-3.5 text-[#087A4B]" />
+              {currentCompany?.location ?? 'Site'}
+            </span>
           </div>
 
-          {/* Stat Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <StatCard
-              label="Open Requirements"
-              value={otherRequirements.length}
-              sublabel="From partner companies"
-              icon={ClipboardList}
-              onClick={() => onSelectTab('requirements')}
-            />
-            <StatCard
-              label="Available Workers"
-              value={totalAvailableWorkers}
-              sublabel="Ready to share"
-              icon={Users}
-              onClick={() => onSelectTab('availability')}
-            />
-            <StatCard
-              label="Pending Offers"
-              value={pendingOffersCount}
-              sublabel="Received & sent"
-              icon={Inbox}
-              onClick={() => onSelectTab('offers')}
-            />
-          </div>
-
-          {/* Requirements from Other Companies */}
-          <div className="space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#101828]">
-                Requirements from Other Companies
-              </h2>
-              <button
-                type="button"
-                onClick={() => onSelectTab('requirements')}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#087A4B] hover:underline"
-              >
-                View All
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {otherRequirements.length === 0 ? (
-              <EmptyState
-                icon={ClipboardList}
-                title="No open requirements right now"
-                description="Published requirements from other active companies will appear here immediately."
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {otherRequirements.slice(0, 4).map((req) => {
-                  const requester = state.companies.find((c) => c.id === req.requesterCompanyId);
-                  return (
-                    <RequirementCard
-                      key={req.id}
-                      requirement={req}
-                      companyName={requester?.name ?? ''}
-                      disabled={!currentCompany?.isActive}
-                      onViewDetails={setDetailTarget}
-                      onShareWorkers={setShareTarget}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* My Available Workforce + Recent Activity */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2">{renderAvailabilityTable()}</div>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-[#101828]">Recent Activity</h2>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('history')}
-                  className="text-xs font-semibold text-[#087A4B] hover:underline"
-                >
-                  History
-                </button>
-              </div>
-              <div className="divide-y divide-[#EAECF0] rounded-xl border border-[#DCE3E8] bg-white">
-                {state.activities.slice(0, 5).map((act) => (
-                  <div key={act.id} className="px-4 py-3 text-xs">
-                    <p className="font-medium text-[#101828]">
-                      <span className="font-semibold text-[#087A4B]">{act.actor}</span>{' '}
-                      {act.summary}
-                    </p>
-                    <p className="mt-1 text-[11px] text-[#667085]">
-                      {formatShortDate(act.createdAt)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          <WorkforceMatrixDashboard
+            companies={state.companies}
+            designations={state.designations}
+            requirements={state.requirements}
+            availability={state.availability}
+            currentCompanyId={currentCompany?.id ?? null}
+            mode="company"
+            onCreateRequirement={createRequirement}
+            onRemoveRequirement={removeRequirement}
+          />
         </div>
       )}
 
-      {/* 2. REQUIREMENTS PAGE (MATCHES SCREENSHOT REFERENCE) */}
-      {activeTab === 'requirements' && (
-        <div className="space-y-7">
-          {/* Top Page Header + Right Action Pills */}
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#101828]">Requirements</h1>
-              <p className="mt-1 text-sm text-[#667085]">
-                Create your worker requirement or share workers with other companies.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  otherReqsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }
-                className="flex items-center gap-3 rounded-xl border border-[#DCE3E8] bg-white px-4 py-2.5 text-left transition-colors hover:border-[#087A4B]/50 hover:bg-[#F7F9F8]"
-              >
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E5F5EC] text-[#087A4B]">
-                  <Users className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-[#101828]">Find Workers</p>
-                  <p className="text-[11px] text-[#667085]">From other companies</p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  otherReqsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                }
-                className="flex items-center gap-3 rounded-xl border border-[#DCE3E8] bg-white px-4 py-2.5 text-left transition-colors hover:border-[#087A4B]/50 hover:bg-[#F7F9F8]"
-              >
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E5F5EC] text-[#087A4B]">
-                  <ArrowLeftRight className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-[#101828]">Share Workers</p>
-                  <p className="text-[11px] text-[#667085]">To other companies</p>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Horizontal Light-Green Create Requirement Panel */}
-          <RequirementForm />
-
-          {/* My Requirements / Shared Requirements Tabs + Table */}
-          <div className="space-y-4">
-            <div className="flex items-center gap-6 border-b border-[#EAECF0]">
-              <button
-                type="button"
-                onClick={() => setReqSubTab('my')}
-                className={cn(
-                  '-mb-px border-b-2 pb-2.5 text-sm transition-colors',
-                  reqSubTab === 'my'
-                    ? 'border-[#087A4B] font-semibold text-[#101828]'
-                    : 'border-transparent font-medium text-[#667085] hover:text-[#101828]'
-                )}
-              >
-                My Requirements
-              </button>
-              <button
-                type="button"
-                onClick={() => setReqSubTab('shared')}
-                className={cn(
-                  '-mb-px border-b-2 pb-2.5 text-sm transition-colors',
-                  reqSubTab === 'shared'
-                    ? 'border-[#087A4B] font-semibold text-[#101828]'
-                    : 'border-transparent font-medium text-[#667085] hover:text-[#101828]'
-                )}
-              >
-                Shared Requirements
-              </button>
-            </div>
-
-            {(() => {
-              const rows = reqSubTab === 'my' ? myRequirements : sharedRequirements;
-              if (rows.length === 0) {
-                return (
-                  <EmptyState
-                    icon={ClipboardList}
-                    title={
-                      reqSubTab === 'my'
-                        ? 'No requirements published yet'
-                        : 'No shared requirements yet'
-                    }
-                    description={
-                      reqSubTab === 'my'
-                        ? 'Use the Create a Requirement panel above to post your worker need.'
-                        : 'Requirements you offer workers for will appear here.'
-                    }
-                  />
-                );
-              }
-              return (
-                <DataTable
-                  headers={[
-                    { label: 'Designation' },
-                    { label: 'Workers' },
-                    { label: 'Location' },
-                    { label: 'Required Date' },
-                    { label: 'Status' },
-                    { label: 'Actions', align: 'right' },
-                  ]}
-                >
-                  {rows.map((req) => {
-                    const comp = state.companies.find((c) => c.id === req.requesterCompanyId);
-                    const isMine = req.requesterCompanyId === cid;
-                    return (
-                      <tr key={req.id} className="hover:bg-[#F7F9F8]">
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-2.5">
-                            <DesignationIcon name={req.designationName} />
-                            <div>
-                              <span className="text-sm font-medium text-[#101828]">
-                                {req.designationName}
-                              </span>
-                              {!isMine && (
-                                <span className="ml-2 text-xs text-[#667085]">
-                                  · {comp?.name}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <ProgressBar fulfilled={req.fulfilledQty} required={req.requiredQty} />
-                        </td>
-                        <td className="px-5 py-3.5 text-xs text-[#475467]">
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-[#667085]" />
-                            {req.location}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 text-xs text-[#475467] whitespace-nowrap">
-                          {req.requiredDate ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              <Calendar className="h-3.5 w-3.5 text-[#667085]" />
-                              {formatCompactDate(req.requiredDate)}
-                            </span>
-                          ) : (
-                            <span className="text-[#98A2B3]">—</span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <StatusBadge status={req.status} />
-                        </td>
-                        <td className="relative px-5 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setDetailTarget(req)}
-                              className="rounded-lg p-1.5 text-[#667085] transition-colors hover:bg-[#EAECF0] hover:text-[#101828]"
-                              title="View details"
-                              aria-label="View details"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </button>
-                            <div className="relative">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setOpenMenuReqId(openMenuReqId === req.id ? null : req.id)
-                                }
-                                className="rounded-lg p-1.5 text-[#667085] transition-colors hover:bg-[#EAECF0] hover:text-[#101828]"
-                                title="More options"
-                                aria-label="More options"
-                              >
-                                <MoreVertical className="h-4 w-4" />
-                              </button>
-                              {openMenuReqId === req.id && (
-                                <div className="absolute right-0 z-30 mt-1 w-40 overflow-hidden rounded-lg border border-[#DCE3E8] bg-white py-1 text-left shadow-lg">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenMenuReqId(null);
-                                      setDetailTarget(req);
-                                    }}
-                                    className="block w-full px-3 py-1.5 text-xs text-[#344054] hover:bg-[#F7F9F8]"
-                                  >
-                                    View Details
-                                  </button>
-                                  {isMine ? (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenMenuReqId(null);
-                                          onSelectTab('offers');
-                                        }}
-                                        className="block w-full px-3 py-1.5 text-xs text-[#344054] hover:bg-[#F7F9F8]"
-                                      >
-                                        Review Offers
-                                      </button>
-                                      {req.fulfilledQty === 0 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setOpenMenuReqId(null);
-                                            setDeleteReqTarget(req);
-                                          }}
-                                          className="block w-full px-3 py-1.5 text-xs text-[#B42318] hover:bg-[#FEF3F2]"
-                                        >
-                                          Remove Requirement
-                                        </button>
-                                      )}
-                                    </>
-                                  ) : (
-                                    req.status !== 'Fulfilled' && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenMenuReqId(null);
-                                          setShareTarget(req);
-                                        }}
-                                        className="block w-full px-3 py-1.5 text-xs font-medium text-[#087A4B] hover:bg-[#E5F5EC]"
-                                      >
-                                        Share Workers
-                                      </button>
-                                    )
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </DataTable>
-              );
-            })()}
-          </div>
-
-          {/* Requirements from Other Companies */}
-          <div ref={otherReqsRef} className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#101828]">
-                Requirements from Other Companies
-              </h2>
-              {otherRequirements.length > 2 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllOtherReqs((v) => !v)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#087A4B] hover:underline"
-                >
-                  {showAllOtherReqs ? 'Show Less' : `View All (${otherRequirements.length})`}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            {otherRequirements.length === 0 ? (
-              <EmptyState
-                icon={ClipboardList}
-                title="No open requirements from other companies"
-                description="When partner companies publish requirements, they will appear here ready for sharing."
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {visibleOtherReqs.map((req) => {
-                  const requester = state.companies.find((c) => c.id === req.requesterCompanyId);
-                  return (
-                    <RequirementCard
-                      key={req.id}
-                      requirement={req}
-                      companyName={requester?.name ?? ''}
-                      disabled={!currentCompany?.isActive}
-                      onViewDetails={setDetailTarget}
-                      onShareWorkers={setShareTarget}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 3. MY AVAILABILITY */}
+      {/* 2. MY AVAILABILITY */}
       {activeTab === 'availability' && (
         <div className="space-y-6">
           <div>
@@ -934,19 +501,6 @@ export function CompanyWorkspace({
       )}
 
       {/* Modals */}
-      <RequirementDetailsModal
-        requirement={detailTarget}
-        open={!!detailTarget}
-        onClose={() => setDetailTarget(null)}
-        onShareWorkers={setShareTarget}
-      />
-
-      <ShareWorkersModal
-        requirement={shareTarget}
-        open={!!shareTarget}
-        onClose={() => setShareTarget(null)}
-      />
-
       <Modal
         open={addAvailOpen}
         onClose={() => setAddAvailOpen(false)}
@@ -1039,18 +593,6 @@ export function CompanyWorkspace({
           </div>
         </form>
       </Modal>
-
-      <ConfirmationDialog
-        open={!!deleteReqTarget}
-        onClose={() => setDeleteReqTarget(null)}
-        onConfirm={() => {
-          if (deleteReqTarget) removeRequirement(deleteReqTarget.id);
-        }}
-        title="Remove Requirement?"
-        description={`Remove your ${deleteReqTarget?.designationName ?? ''} requirement in ${deleteReqTarget?.location ?? ''}?`}
-        confirmLabel="Remove"
-        variant="danger"
-      />
     </>
   );
 }

@@ -18,7 +18,7 @@ export function AuthScreen() {
   const { backendStatus, refreshBackendStatus, signIn, registerManager } =
     useCrewConnectStore();
 
-  const [mode, setMode] = useState<'manager' | 'admin' | 'register'>('manager');
+  const [mode, setMode] = useState<'manager' | 'hr' | 'admin' | 'register'>('manager');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -27,7 +27,7 @@ export function AuthScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleTabChange = (next: 'manager' | 'admin' | 'register') => {
+  const handleTabChange = (next: 'manager' | 'hr' | 'admin' | 'register') => {
     setMode(next);
     setError('');
   };
@@ -114,42 +114,54 @@ export function AuthScreen() {
           </div>
         ) : (
           <div className="rounded-2xl border border-[#DCE3E8] bg-white p-6">
-            <div className="mb-5 flex gap-2 border-b border-[#EAECF0] pb-3">
+            <div className="mb-5 grid grid-cols-4 gap-1.5 border-b border-[#EAECF0] pb-3">
               <button
                 type="button"
                 onClick={() => handleTabChange('manager')}
                 className={cn(
-                  'flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  'rounded-lg px-2 py-2 text-xs font-semibold transition-colors',
                   mode === 'manager'
                     ? 'bg-[#E5F5EC] text-[#075C3C]'
                     : 'text-[#667085] hover:bg-[#F7F9F8]'
                 )}
               >
-                Manager Login
+                Manager
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange('hr')}
+                className={cn(
+                  'rounded-lg px-2 py-2 text-xs font-semibold transition-colors',
+                  mode === 'hr'
+                    ? 'bg-[#E5F5EC] text-[#075C3C]'
+                    : 'text-[#667085] hover:bg-[#F7F9F8]'
+                )}
+              >
+                HR Login
               </button>
               <button
                 type="button"
                 onClick={() => handleTabChange('admin')}
                 className={cn(
-                  'flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  'rounded-lg px-2 py-2 text-xs font-semibold transition-colors',
                   mode === 'admin'
                     ? 'bg-[#E5F5EC] text-[#075C3C]'
                     : 'text-[#667085] hover:bg-[#F7F9F8]'
                 )}
               >
-                Admin Login
+                Admin
               </button>
               <button
                 type="button"
                 onClick={() => handleTabChange('register')}
                 className={cn(
-                  'flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+                  'rounded-lg px-2 py-2 text-xs font-semibold transition-colors',
                   mode === 'register'
                     ? 'bg-[#E5F5EC] text-[#075C3C]'
                     : 'text-[#667085] hover:bg-[#F7F9F8]'
                 )}
               >
-                New Manager
+                Register
               </button>
             </div>
 
@@ -228,7 +240,11 @@ export function AuthScreen() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={
-                      mode === 'admin' ? 'admin.cc@gmail.com' : 'manager.a@gmail.com'
+                      mode === 'admin'
+                        ? 'admin.cc@gmail.com'
+                        : mode === 'hr'
+                          ? 'hr.cc@gmail.com'
+                          : 'manager.a@gmail.com'
                     }
                     className="h-10 w-full rounded-lg border border-[#DCE3E8] pr-3 pl-9 text-sm focus:border-[#087A4B] focus:outline-none"
                   />
@@ -274,7 +290,9 @@ export function AuthScreen() {
                       ? 'Signing In...'
                       : mode === 'admin'
                         ? 'Sign In as Admin'
-                        : 'Sign In as Manager'}
+                        : mode === 'hr'
+                          ? 'Sign In as HR'
+                          : 'Sign In as Manager'}
                   </>
                 )}
               </button>

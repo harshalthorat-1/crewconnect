@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Briefcase, ClipboardList, History, LayoutGrid, User } from 'lucide-react';
+import { Briefcase, History, LayoutGrid, User } from 'lucide-react';
 import { DashboardShell, type NavItem } from '@/components/layout/DashboardShell';
 import { useCrewConnectStore } from '@/hooks/useCrewConnectStore';
 import { CompanyWorkspace } from '@/features/company/CompanyWorkspace';
@@ -28,7 +28,6 @@ export function CompanyManagerDashboard() {
 
   const navItems: NavItem[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
-    { id: 'requirements', label: 'Requirements', icon: ClipboardList },
     {
       id: 'availability',
       label: 'My Availability',
@@ -50,7 +49,7 @@ export function CompanyManagerDashboard() {
       activeTab={activeTab}
       onSelectTab={(id) => setActiveTab(id as CompanyTab)}
     >
-      <CompanyWorkspace activeTab={activeTab} onSelectTab={setActiveTab} />
+      <CompanyWorkspace activeTab={activeTab} />
     </DashboardShell>
   );
 }

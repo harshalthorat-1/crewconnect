@@ -15,12 +15,12 @@ import {
   Users,
 } from 'lucide-react';
 import { useCrewConnectStore } from '@/hooks/useCrewConnectStore';
-import { StatCard } from '@/components/ui/StatCard';
 import { DataTable } from '@/components/ui/DataTable';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { DesignationIcon } from '@/components/ui/DesignationIcon';
 import { Modal } from '@/components/ui/Modal';
+import { WorkforceMatrixDashboard } from '@/components/dashboard/WorkforceMatrixDashboard';
 import type { AdminTab } from '@/types/crewconnect';
 import { cn, formatHistoryStatement, formatRequiredDate, formatShortDate } from '@/utils/format';
 
@@ -169,31 +169,40 @@ export function AdminWorkspace({ activeTab }: { activeTab: AdminTab }) {
     <>
       {activeTab === 'overview' && (
         <div className="space-y-8">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#101828]">Admin Overview</h1>
-            <p className="mt-1 text-sm text-[#667085]">
-              Live platform summary backed by Supabase PostgreSQL.
-            </p>
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-[#101828]">Admin Overview</h1>
+              <p className="mt-1 text-sm text-[#667085]">
+                Consolidated corporate workforce table and live exchange telemetry across Company A – Company D.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3E8] bg-white px-3 py-1.5 font-semibold text-[#344054]">
+                <Building2 className="h-3.5 w-3.5 text-[#087A4B]" />
+                Active: {state.companies.filter((c) => c.isActive).length}/{state.companies.length}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3E8] bg-white px-3 py-1.5 font-semibold text-[#344054]">
+                <ClipboardList className="h-3.5 w-3.5 text-[#087A4B]" />
+                Live Open Req: {state.requirements.filter((r) => r.status !== 'Fulfilled').length}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3E8] bg-white px-3 py-1.5 font-semibold text-[#344054]">
+                <Inbox className="h-3.5 w-3.5 text-[#087A4B]" />
+                Offers: {state.offers.length}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE3E8] bg-white px-3 py-1.5 font-semibold text-[#344054]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#087A4B]" />
+                Fulfilled: {state.fulfillments.length}
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard
-              label="Active Companies"
-              value={`${state.companies.filter((c) => c.isActive).length}/${state.companies.length}`}
-              icon={Building2}
-            />
-            <StatCard
-              label="Open Requirements"
-              value={state.requirements.filter((r) => r.status !== 'Fulfilled').length}
-              icon={ClipboardList}
-            />
-            <StatCard label="Total Offers" value={state.offers.length} icon={Inbox} />
-            <StatCard
-              label="Fulfilled Exchanges"
-              value={state.fulfillments.length}
-              icon={CheckCircle2}
-            />
-          </div>
+          <WorkforceMatrixDashboard
+            companies={state.companies}
+            designations={state.designations}
+            requirements={state.requirements}
+            availability={state.availability}
+            mode="admin"
+          />
 
           <div className="rounded-xl border border-[#DCE3E8] bg-white p-5">
             <h2 className="mb-3 text-sm font-bold text-[#101828]">Recent Fulfillment History</h2>

@@ -105,6 +105,7 @@ export async function POST() {
           user_metadata: {
             full_name: acc.fullName,
             role: acc.role,
+            account_type: acc.accountType ?? acc.role,
           },
         });
         if (updErr) {
@@ -121,6 +122,7 @@ export async function POST() {
           user_metadata: {
             full_name: acc.fullName,
             role: acc.role,
+            account_type: acc.accountType ?? acc.role,
           },
         });
         if (createErr || !created.user) {
@@ -130,6 +132,14 @@ export async function POST() {
           );
         }
         userId = created.user.id;
+      } else if (acc.accountType) {
+        await admin.auth.admin.updateUserById(userId, {
+          user_metadata: {
+            full_name: acc.fullName,
+            role: acc.role,
+            account_type: acc.accountType,
+          },
+        });
       }
 
       const companyId = acc.companyCode ? companyMap.get(acc.companyCode) ?? null : null;
